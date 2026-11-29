@@ -6,7 +6,6 @@ must stay compatible with the agent's own memory tool, which edits the same file
 
 from __future__ import annotations
 
-import fcntl
 import hashlib
 import os
 import stat
@@ -21,6 +20,11 @@ from typing import Any, Literal
 from hermes_plus.adapter.config import load_config
 from hermes_plus.adapter.paths import hermes_home
 from hermes_plus.adapter.threat_patterns import first_threat
+
+if os.name == "nt":
+    import msvcrt
+else:
+    import fcntl
 
 Target = Literal["memory", "user"]
 TARGETS: tuple[Target, ...] = ("memory", "user")
@@ -115,12 +119,26 @@ def _locked(path: Path) -> Iterator[None]:
     lock_path.parent.mkdir(parents=True, exist_ok=True)
     fd = os.open(lock_path, os.O_RDWR | os.O_CREAT | getattr(os, "O_NOFOLLOW", 0), 0o600)
     with os.fdopen(fd, "r+") as handle:
-        os.fchmod(fd, 0o600)
-        fcntl.flock(handle, fcntl.LOCK_EX)
-        try:
-            yield
-        finally:
-            fcntl.flock(handle, fcntl.LOCK_UN)
+        if os.name == "nt":
+            # msvcrt locks bytes, not the whole file. The lock file only needs
+            # one stable byte at offset zero for cross-process exclusion.
+            handle.seek(0)
+            msvcrt.locking(handle.fileno(), msvcrt.LK_LOCK, 1)
+            try:
+                if os.fstat(fd).st_size == 0:
+                    handle.write("\0")
+                    handle.flush()
+                yield
+            finally:
+                handle.seek(0)
+                msvcrt.locking(handle.fileno(), msvcrt.LK_UNLCK, 1)
+        else:
+            os.fchmod(fd, 0o600)
+            fcntl.flock(handle, fcntl.LOCK_EX)
+            try:
+                yield
+            finally:
+                fcntl.flock(handle, fcntl.LOCK_UN)
 
 
 def _write(path: Path, entries: list[str]) -> None:
