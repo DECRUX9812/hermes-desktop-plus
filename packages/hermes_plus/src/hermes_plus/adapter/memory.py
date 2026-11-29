@@ -122,12 +122,12 @@ def _locked(path: Path) -> Iterator[None]:
         if os.name == "nt":
             # msvcrt locks bytes, not the whole file. The lock file only needs
             # one stable byte at offset zero for cross-process exclusion.
-            if not handle.read(1):
-                handle.write("\0")
-                handle.flush()
             handle.seek(0)
             msvcrt.locking(handle.fileno(), msvcrt.LK_LOCK, 1)
             try:
+                if os.fstat(fd).st_size == 0:
+                    handle.write("\0")
+                    handle.flush()
                 yield
             finally:
                 handle.seek(0)
