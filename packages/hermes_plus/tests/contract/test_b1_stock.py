@@ -24,7 +24,7 @@ from hermes_plus.adapter import (
 from hermes_plus.rpc import RpcContext, handle_text
 from hermes_plus.rpc.context import GatewayUpstream
 from hermes_plus.store import Store
-from support import fault, ok
+from support import SEED_SESSION_SCRIPT, fault, ok
 
 pytestmark = pytest.mark.contract
 
@@ -59,14 +59,8 @@ async def rpc(ctx: RpcContext, method: str, params: dict[str, Any] | None = None
 
 def seed_transcript(stock_hermes: str, home: Path, stored_session_id: str, messages: list[dict[str, Any]]) -> None:
     python = Path(stock_hermes).with_name("python3")
-    script = ("import json, sys\n"
-              "from hermes_state import SessionDB\n"
-              "db = SessionDB()\n"
-              "db.ensure_session(sys.argv[1], source='desktop')\n"
-              "db.append_messages_batch(sys.argv[1], json.loads(sys.argv[2]))\n"
-              "db.close()\n")
     result = subprocess.run(
-        [str(python), "-c", script, stored_session_id, json.dumps(messages)],
+        [str(python), "-c", SEED_SESSION_SCRIPT, stored_session_id, json.dumps(messages)],
         env={**os.environ, "HERMES_HOME": str(home)}, capture_output=True, text=True, timeout=120, check=False,
     )
     assert result.returncode == 0, result.stderr

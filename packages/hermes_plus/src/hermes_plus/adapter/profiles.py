@@ -4,6 +4,9 @@ from __future__ import annotations
 
 import subprocess
 from pathlib import Path
+from typing import Any
+
+import yaml
 
 from hermes_plus.adapter.cli import run_hermes
 from hermes_plus.adapter.paths import hermes_home, list_profiles
@@ -48,3 +51,28 @@ def write_soul(name: str, text: str) -> None:
 def _check(result: subprocess.CompletedProcess[str]) -> None:
     if result.returncode != 0:
         raise ProfileError((result.stderr or result.stdout).strip() or "hermes profile command failed")
+
+
+def normalize_profile_row(row: dict[str, Any]) -> dict[str, Any]:
+    """Fill roster fields upstream main's authority-backed ``profiles.list`` omits.
+
+    The authority roster dropped ``previous_names``; the desktop roster still reads it, so
+    recover the history from ``profile.yaml`` when present and default to an empty list.
+    """
+    if isinstance(row.get("previous_names"), list):
+        return row
+    return {**row, "previous_names": _previous_names(row.get("path"))}
+
+
+def _previous_names(path: Any) -> list[str]:
+    if not isinstance(path, str) or not path:
+        return []
+    meta_path = Path(path) / "profile.yaml"
+    try:
+        data = yaml.safe_load(meta_path.read_text(encoding="utf-8-sig"))
+    except (OSError, yaml.YAMLError):
+        return []
+    raw = data.get("previous_names") if isinstance(data, dict) else None
+    if not isinstance(raw, list):
+        return []
+    return [name for name in raw if isinstance(name, str)]

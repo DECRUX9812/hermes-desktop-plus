@@ -86,16 +86,18 @@ def owns(name: str, capabilities: Any = None) -> bool:
     """Whether the plus gateway claims this method name or namespace."""
     if any(name.startswith(f"{namespace}.") for namespace in NAMESPACES):
         return True
+    known = capabilities is None or getattr(capabilities, "known", True)
+    if any(name.startswith(f"{namespace}.") for namespace in SHARED_NAMESPACES):
+        # A registered shared-namespace handler intentionally wraps or extends
+        # stock (e.g. profiles.list adds fields upstream main dropped). Claim it
+        # only on a KNOWN upstream: when the capability probe failed we never
+        # saw what stock owns, and answering `session.*` ourselves would shadow
+        # a live stock method.
+        return name in _handlers and known
     if capabilities is not None:
         methods = getattr(capabilities, "methods", capabilities)
         if isinstance(methods, (set, list, tuple, dict)) and name in methods:
             return False
-    known = capabilities is None or getattr(capabilities, "known", True)
-    if any(name.startswith(f"{namespace}.") for namespace in SHARED_NAMESPACES):
-        # Only claim a shared-namespace handler on a KNOWN upstream: when the
-        # capability probe failed we never saw what stock owns, and answering
-        # `session.*` ourselves would shadow a live stock method.
-        return name in _handlers and known
     return name in _handlers
 
 

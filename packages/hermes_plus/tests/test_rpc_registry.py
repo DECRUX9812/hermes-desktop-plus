@@ -17,6 +17,7 @@ SURFACE = sorted([
     "fork.routines.list", "fork.routines.create", "fork.routines.update", "fork.routines.pause",
     "fork.routines.resume", "fork.routines.remove", "fork.routines.run_now",
     "session.ask", "session.predict_next",
+    "profiles.list",
     "bots_team.list", "bots_team.get", "bots_team.room_lead", "bots_team.create", "bots_team.update",
     "bots_team.delete", "bots_team.member.upsert", "bots_team.member.remove", "bots_team.goal.upsert",
     "bots_team.goal.link_task", "bots_team.goal.spawn_task", "bots_team.approval.request",

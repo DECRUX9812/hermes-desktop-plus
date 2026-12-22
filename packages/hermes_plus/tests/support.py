@@ -55,3 +55,25 @@ def ok(reply: dict[str, Any]) -> Any:
 def fault(reply: dict[str, Any]) -> dict[str, Any]:
     assert "result" not in reply, reply
     return reply["error"]
+
+
+# Seed a stock session + transcript with the stock venv's own python. Upstream main's
+# deprecated hermes_state.SessionDB stand-in dropped ensure_session/append_messages_batch
+# (create_session/append_message remain), while older tags only carry the batch helpers.
+SEED_SESSION_SCRIPT = (
+    "import json, sys\n"
+    "from hermes_state import SessionDB\n"
+    "sid, messages = sys.argv[1], json.loads(sys.argv[2])\n"
+    "title = sys.argv[3] if len(sys.argv) > 3 else ''\n"
+    "db = SessionDB()\n"
+    "db.create_session(sid, source='desktop')\n"
+    "if title:\n"
+    "    db.set_session_title(sid, title)\n"
+    "if hasattr(db, 'append_messages_batch'):\n"
+    "    db.append_messages_batch(sid, messages)\n"
+    "else:\n"
+    "    for message in messages:\n"
+    "        db.append_message(sid, role=message['role'], content=message.get('content'),\n"
+    "                          tool_calls=message.get('tool_calls'), tool_call_id=message.get('tool_call_id'))\n"
+    "db.close()\n"
+)

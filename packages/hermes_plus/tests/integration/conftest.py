@@ -21,7 +21,7 @@ import pytest
 import websockets
 
 from hermes_resolve import prepend_bin_dir, resolve_stock_hermes
-from support import share_installs
+from support import SEED_SESSION_SCRIPT, share_installs
 
 # Track all temp HERMES_HOME directories created during the session for cleanup
 _temp_homes: list[Path] = []
@@ -301,15 +301,9 @@ def seed_stock_session(stock_hermes: str, home: Path, session_id: str, messages:
     """Write a session + transcript into the stock SessionDB (state.db) with the
     stock venv's own python, the way the fork's desktop rows are stored."""
     python = Path(stock_hermes).with_name("python3")
-    script = ("import json, sys\n"
-              "from hermes_state import SessionDB\n"
-              "db = SessionDB()\n"
-              "db.ensure_session(sys.argv[1], source='desktop')\n"
-              "db.set_session_title(sys.argv[1], 'Shared demo ' + sys.argv[1][-6:])\n"
-              "db.append_messages_batch(sys.argv[1], json.loads(sys.argv[2]))\n"
-              "db.close()\n")
     result = subprocess.run(
-        [str(python), "-c", script, session_id, json.dumps(messages)],
+        [str(python), "-c", SEED_SESSION_SCRIPT, session_id, json.dumps(messages),
+         "Shared demo " + session_id[-6:]],
         env=prepend_bin_dir({**os.environ, "HERMES_HOME": str(home)}), capture_output=True, text=True, timeout=120, check=False,
     )
     assert result.returncode == 0, result.stderr

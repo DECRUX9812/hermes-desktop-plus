@@ -13,6 +13,7 @@ def test_owns_registered_handlers_and_namespaces():
     assert owns("fork.routines.list")
     assert owns("session.ask")
     assert owns("session.predict_next")
+    assert owns("profiles.list")
 
 
 def test_owns_rejects_upstream_and_unknown_names():
@@ -30,7 +31,7 @@ def test_owns_with_capabilities():
 
     caps = Capabilities(
         version="0.21.6",
-        methods={"session.list", "config.get", "bot_relay.roster.sync", "bot_relay.deliver"},
+        methods={"session.list", "config.get", "bot_relay.roster.sync", "bot_relay.deliver", "profiles.list"},
         events=set(),
         features={"bot_relay": True, "sessions": True},
     )
@@ -39,6 +40,8 @@ def test_owns_with_capabilities():
     assert not owns("session.list", capabilities=caps)
     # Plus-owned handler still owned
     assert owns("session.ask", capabilities=caps)
+    # A registered shared handler wraps stock even when upstream advertises it.
+    assert owns("profiles.list", capabilities=caps)
 
 
 def test_owns_with_unknown_capabilities_forwards_shared_namespaces():
@@ -52,6 +55,7 @@ def test_owns_with_unknown_capabilities_forwards_shared_namespaces():
     # delegation.reports; unknown capabilities must not shadow stock methods.
     assert not owns("session.ask", capabilities=unknown)
     assert not owns("session.predict_next", capabilities=unknown)
+    assert not owns("profiles.list", capabilities=unknown)
     assert not owns("delegation.reports", capabilities=unknown)
     assert not owns("session.list", capabilities=unknown)
     assert not owns("bot_relay.roster.sync", capabilities=unknown)

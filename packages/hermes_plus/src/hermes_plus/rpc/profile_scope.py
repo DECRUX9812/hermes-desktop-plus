@@ -32,6 +32,7 @@ PROFILE_SCOPED_NAMESPACES = (
     "fork.memory",
     "fork.routines",
     "mcp_apps",
+    "profiles",
     "session",
 )
 
